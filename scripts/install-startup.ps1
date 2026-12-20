@@ -17,8 +17,8 @@ $script = Join-Path $root 'src\index.js'
 $log = Join-Path $root 'claude-usage-gg.log'
 
 # A .vbs wrapper runs node without a console window.
-$cmd = "cmd /c """"$node"" ""$script"" > ""$log"" 2>&1"""
-$vbs = "CreateObject(""WScript.Shell"").Run ""$($cmd -replace '"', '""')"", 0, False"
+$cmd = 'cmd /c ""{0}" "{1}" > "{2}" 2>&1"' -f $node, $script, $log
+$vbs = 'CreateObject("WScript.Shell").Run "{0}", 0, False' -f $cmd.Replace('"', '""')
 Set-Content -Path $launcher -Value $vbs -Encoding ASCII
 Write-Host "Installed $launcher"
 Write-Host "Starting now..."
