@@ -71,7 +71,8 @@ export class GameSense {
           'device-type': this.deviceType,
           mode: 'screen',
           zone: 'one',
-          datas: [{ 'has-text': false, [this.imageKey]: this.blank }],
+          // Static binding uses plain 'image-data'; the sized key is only for dynamic frames in game_event.
+          datas: [{ 'has-text': false, 'image-data': this.blank }],
         },
       ],
     });
