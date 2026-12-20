@@ -1,0 +1,14 @@
+{
+  "name": "claude-usage-gg",
+  "version": "1.0.0",
+  "description": "Show Claude weekly usage on a SteelSeries OLED screen via SteelSeries GG (GameSense)",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": { "claude-usage-gg": "src/index.js" },
+  "scripts": {
+    "start": "node src/index.js",
+    "preview": "node src/index.js --preview"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
