@@ -38,7 +38,7 @@ Environment variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CLAUDE_USAGE_POLL_SECONDS` | `180` | How often usage is fetched (backs off on errors) |
+| `CLAUDE_USAGE_POLL_SECONDS` | `30` | How often usage is fetched (backs off on errors) |
 
 The frame is redrawn every 5 s so the pace marker and countdown stay live between fetches.
 

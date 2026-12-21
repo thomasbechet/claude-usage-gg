@@ -3,7 +3,7 @@ import { fetchUsage, UsageError } from './usage.js';
 import { renderUsage, renderMessage } from './render.js';
 import { GameSense } from './gamesense.js';
 
-const POLL_MS = Number(process.env.CLAUDE_USAGE_POLL_SECONDS || 180) * 1000;
+const POLL_MS = Number(process.env.CLAUDE_USAGE_POLL_SECONDS || 30) * 1000;
 const FRAME_MS = 5000; // redraw (keeps pace marker / countdown live and doubles as heartbeat)
 const MAX_BACKOFF_MS = 30 * 60 * 1000;
 
