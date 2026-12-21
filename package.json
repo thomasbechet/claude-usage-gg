@@ -9,6 +9,6 @@
     "start": "node src/index.js",
     "preview": "node src/index.js --preview"
   },
-  "engines": { "node": ">=18" },
+  "engines": { "node": ">=18.17" },
   "license": "MIT"
 }

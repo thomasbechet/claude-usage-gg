@@ -6,15 +6,27 @@ const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 export const WEEK_MS = 7 * 24 * 3600 * 1000;
 
 export class UsageError extends Error {
-  constructor(short, detail) {
+  constructor(short, detail, { rateLimited = false, retryAfterMs = null } = {}) {
     super(detail ?? short);
     this.short = short; // short uppercase text that fits on the OLED
+    this.rateLimited = rateLimited;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
+export function claudeDir() {
+  return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
+}
+
 function credentialsPath() {
-  const dir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-  return path.join(dir, '.credentials.json');
+  return path.join(claudeDir(), '.credentials.json');
+}
+
+// Retry-After is either a number of seconds or an HTTP date.
+function parseRetryAfter(value) {
+  if (!value) return null;
+  const ms = /^\d+$/.test(value.trim()) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return ms > 0 ? ms : null;
 }
 
 // Claude Code keeps the OAuth token fresh in this file; we only read it.
@@ -58,12 +70,18 @@ export async function fetchUsage() {
   if (res.status === 401 || res.status === 403) {
     throw new UsageError('AUTH EXPIRED', `HTTP ${res.status}: open Claude Code to refresh your login.`);
   }
-  if (res.status === 429) throw new UsageError('RATE LIMITED', 'HTTP 429 from usage endpoint.');
+  if (res.status === 429) {
+    const header = res.headers.get('retry-after');
+    throw new UsageError('RATE LIMITED', `HTTP 429 from usage endpoint (Retry-After: ${header ?? 'none'}).`, {
+      rateLimited: true,
+      retryAfterMs: parseRetryAfter(header),
+    });
+  }
   if (!res.ok) throw new UsageError(`HTTP ${res.status}`, `HTTP ${res.status}: ${await res.text()}`);
 
   const data = await res.json();
   const weekly = parseWindow(data.seven_day);
-  if (!weekly) throw new UsageError('NO WEEKLY DATA', 'Response has no seven_day window.');
+  if (!weekly) throw new UsageError('NO DATA', 'Response has no seven_day window.');
   return { weekly, session: parseWindow(data.five_hour), fetchedAt: new Date() };
 }
 

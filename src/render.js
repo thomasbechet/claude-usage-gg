@@ -4,6 +4,7 @@ import { expectedFraction } from './usage.js';
 
 export const WIDTH = 128;
 export const HEIGHT = 40;
+const MIN_GAP = 6; // blank pixels between left and right text on a row
 
 function formatDuration(ms) {
   if (ms <= 0) return 'NOW';
@@ -57,7 +58,6 @@ export function renderUsage(usage, { now = new Date(), alert = null } = {}) {
   }
 
   // Bottom row.
-  c.text(`SESSION ${session ? `${session.percent}%` : '-'}`, 0, 33);
   let status = '';
   if (alert) {
     status = `! ${alert}`;
@@ -65,6 +65,10 @@ export function renderUsage(usage, { now = new Date(), alert = null } = {}) {
     const delta = Math.round(weekly.precise - expected * 100);
     status = delta === 0 ? 'ON PACE' : `${Math.abs(delta)}% ${delta > 0 ? 'OVER' : 'UNDER'}`;
   }
+  // Shorten the session label when a long status (e.g. an alert) needs the room.
+  const room = WIDTH - (status ? textWidth(status) + MIN_GAP : 0);
+  const labels = ['SESSION', 'SES', 'S'].map((l) => `${l} ${session ? `${session.percent}%` : '-'}`);
+  c.text(labels.find((l) => textWidth(l) <= room) ?? labels.at(-1), 0, 33);
   if (status) rightText(c, status, 33);
 
   return c;

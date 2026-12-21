@@ -2,10 +2,12 @@
 import { fetchUsage, UsageError } from './usage.js';
 import { renderUsage, renderMessage } from './render.js';
 import { GameSense } from './gamesense.js';
+import { Schedule } from './schedule.js';
+import { isClaudeActive } from './activity.js';
+import { loadState, saveState } from './state.js';
 
-const POLL_MS = Number(process.env.CLAUDE_USAGE_POLL_SECONDS || 30) * 1000;
+const ACTIVE_MS = Number(process.env.CLAUDE_USAGE_POLL_SECONDS || 60) * 1000; // while Claude Code is in use
 const FRAME_MS = 5000; // redraw (keeps pace marker / countdown live and doubles as heartbeat)
-const MAX_BACKOFF_MS = 30 * 60 * 1000;
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -17,16 +19,17 @@ function currentFrame() {
   return renderMessage('CLAUDE USAGE', alert ?? 'LOADING...');
 }
 
+// Returns the error, or null on success.
 async function refresh() {
   try {
     usage = await fetchUsage();
     alert = null;
     log(`weekly ${usage.weekly.precise}% (resets ${usage.weekly.resetsAt?.toISOString()}), session ${usage.session?.precise ?? '-'}%`);
-    return true;
+    return null;
   } catch (e) {
     alert = e instanceof UsageError ? e.short : 'ERROR';
     log('usage fetch failed:', e.message);
-    return false;
+    return e;
   }
 }
 
@@ -42,11 +45,33 @@ async function run() {
     developer: 'claude-usage-gg',
   });
 
-  let delay = POLL_MS;
+  const saved = loadState();
+  usage = saved.usage;
+  const schedule = new Schedule(ACTIVE_MS, saved.schedule);
+  if (Date.now() < schedule.blockedUntil) {
+    alert = 'WAITING';
+    log(`not fetching before ${new Date(schedule.blockedUntil).toISOString()} (earlier failure)`);
+  }
+
+  let wasActive = null;
   const poll = async () => {
-    const ok = await refresh();
-    delay = ok ? POLL_MS : Math.min(delay * 2, MAX_BACKOFF_MS);
-    setTimeout(poll, delay);
+    const active = isClaudeActive();
+    if (active !== wasActive) log(`Claude Code ${active ? 'active' : 'idle'}`);
+    wasActive = active;
+    if (!schedule.isDue(active, Date.now())) return;
+
+    const error = await refresh();
+    if (error) {
+      schedule.failed(Date.now(), error);
+      log(`next try after ${new Date(schedule.blockedUntil).toISOString()}`);
+    } else {
+      schedule.succeeded(Date.now());
+    }
+    try {
+      saveState({ usage, schedule });
+    } catch (e) {
+      log('could not save state:', e.message);
+    }
   };
 
   let gsError = null;
@@ -68,10 +93,13 @@ async function run() {
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 
-  log(`polling every ${POLL_MS / 1000}s`);
-  await poll();
-  await draw();
-  setInterval(draw, FRAME_MS);
+  log(`polling every ${ACTIVE_MS / 1000}s while Claude Code is active`);
+  const tick = async () => {
+    await poll();
+    await draw();
+    setTimeout(tick, FRAME_MS);
+  };
+  await tick();
 }
 
 if (process.argv.includes('--preview')) {

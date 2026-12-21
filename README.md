@@ -21,7 +21,7 @@ SESSION 2%           33% UNDER
 
 ## Requirements
 
-- Node.js 18+ (no npm dependencies)
+- Node.js 18.17+ (no npm dependencies)
 - SteelSeries GG running
 - Logged in with [Claude Code](https://claude.com/claude-code): the app reads the OAuth
   token from `~/.claude/.credentials.json` (or `$CLAUDE_CONFIG_DIR`). It never refreshes or
@@ -38,7 +38,18 @@ Environment variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CLAUDE_USAGE_POLL_SECONDS` | `30` | How often usage is fetched (backs off on errors) |
+| `CLAUDE_USAGE_POLL_SECONDS` | `60` | How often usage is fetched while Claude Code is in use |
+
+The usage endpoint is rate limited, so requests are spent when the numbers can be moving:
+
+- **Claude Code used in the last 5 min** (a transcript under `~/.claude/projects` was modified;
+  contents are not read): every 60 s.
+- **Idle**: every 5 min, with a fetch as soon as activity resumes.
+- **After `RATE LIMITED`**: waits for the server's `Retry-After` if given, otherwise 3 min doubling up
+  to 30 min. Then at most every 3 min for an hour.
+
+The last known numbers and these timings are kept in `claude-usage-gg.state.json` in the project folder,
+so restarting keeps the screen filled and does not send early requests.
 
 The frame is redrawn every 5 s so the pace marker and countdown stay live between fetches.
 
